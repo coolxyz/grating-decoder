@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fa">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="光栅解密镜">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <title>光栅解密镜 · Grating Decoder</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="decoder.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="live.js"></script>
+  <script defer src="pwa.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <defs><clipPath id="lens"><circle cx="17" cy="17" r="14"/></clipPath></defs>
+      <g stroke="#2456df" stroke-width="3.1" clip-path="url(#lens)">
+        <path d="M-2 32 16 0M4 32 22 0M10 32 28 0M16 32 34 0M22 32 40 0M28 32 46 0"/>
+      </g><path d="M28 28 37 37" stroke="#13234a" stroke-width="5.5" stroke-linecap="round"/>
+    </svg><h1>光栅解密镜</h1><span>GRATING DECODER</span></div>
+    <button class="plain" id="installInfo" aria-label="安装与离线使用" aria-haspopup="dialog" hidden><i></i><span id="installLabel">安装</span></button>
+    <button class="plain" id="help" aria-label="使用说明" data-icon="help"><span>使用说明</span></button>
+    <div class="imports">
+      <button id="live" class="primary" data-icon="live">实时解密</button>
+      <button id="camera" data-icon="camera">拍照</button>
+      <button id="open" data-icon="photo">导入照片</button>
+      <input hidden type="file" id="file" accept="image/*">
+      <input hidden type="file" id="capture" accept="image/*" capture="environment">
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="workspace">
+    <section class="panel preview" aria-label="图像预览">
+      <div class="toolbar">
+        <div id="modes" role="group" aria-label="显示模式">
+          <button data-mode="source">原图</button>
+          <button data-mode="split" data-icon="split">对比</button>
+          <button data-mode="result">解密图</button>
+        </div>
+        <div class="actions">
+          <button class="plain" id="turn" data-icon="turn" title="向左旋转 90°" aria-label="向左旋转 90°"></button>
+          <button class="plain" id="crop" data-icon="crop" title="调整选区" aria-label="调整选区"><span>选区</span></button>
+          <button class="plain" id="expand" data-icon="expand" aria-label="放大预览" title="放大预览"></button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <div id="frame">
+          <canvas id="source" aria-label="原始选区"></canvas>
+          <canvas id="decoded" aria-label="解密结果"></canvas>
+          <div id="divider" role="slider" tabindex="0" aria-label="拖动对比原图与解密图" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
+            <div data-icon="drag"></div>
+          </div>
+          <div id="box" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
+        </div>
+        <div class="badges"><span>原图</span><span>解密图</span></div>
+        <div id="busy" hidden role="status"><b></b> 正在分析光栅…</div>
+      </div>
+      <div class="status">
+        <div id="info"><span id="name">示例光栅</span><span id="size"></span></div>
+        <div class="zoom">
+          <button class="plain" id="minus" data-icon="minus" aria-label="缩小"></button>
+          <button class="plain" id="fit" title="适应窗口">100%</button>
+          <button class="plain" id="plus" data-icon="plus" aria-label="放大"></button>
+        </div>
+        <div id="cropTools" hidden>
+          <button class="plain" id="all">全图</button>
+          <button class="plain" id="cancel">取消</button>
+          <button id="apply" class="primary" data-icon="check">解密选区</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel settings">
+      <div class="settingTitle"><h2 data-icon="settings">解密参数</h2><button id="reset" class="plain" data-icon="reset">重置</button></div>
+      <button class="auto" id="auto" data-icon="auto">自动分析</button>
+      <div id="sliders"></div>
+      <button id="save" class="primary" data-icon="save">保存解密图</button>
+    </section>
+  </div>
+  <footer><span data-icon="shield">仅在本机处理，照片不会上传</span><button id="demo" class="plain" data-icon="sample">载入示例</button></footer>
+</main>
+<dialog id="viewer" aria-label="实时解密">
+  <div class="cameraHead">
+    <button id="leave" data-icon="close" aria-label="关闭相机"></button>
+    <h2>实时解密</h2>
+    <button id="torch" data-icon="light" aria-label="补光灯" aria-pressed="false" hidden></button>
+    <button id="flip" data-icon="switch" aria-label="切换前后摄像头"></button>
+  </div>
+  <div id="finder">
+    <div id="feed">
+      <video id="video" autoplay muted playsinline aria-label="相机实时画面"></video>
+      <div id="region" hidden>
+        <canvas id="overlay" hidden aria-label="实时解密结果"></canvas>
+        <i></i><i></i>
+      </div>
+    </div>
+    <div id="cameraError" hidden>
+      <h2>相机暂不可用</h2><p id="reason"></p>
+      <button id="retry">重新尝试</button>
+      <button id="pickInstead" class="primary" data-icon="photo">导入照片</button>
+    </div>
+  </div>
+  <div id="console">
+    <div class="readout"><span id="signal" role="status"></span><span id="rate"></span></div>
+    <label class="area" for="extent">取景框<input id="extent" type="range" min="30" max="100" value="66"><output id="extentValue">66%</output></label>
+    <div class="liveActions">
+      <button id="raw" data-icon="split" aria-pressed="false"><span>看原图</span></button>
+      <button id="freeze" class="primary" data-icon="camera">定格编辑</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="installDialog" aria-labelledby="installTitle">
+  <div class="settingTitle"><h2 id="installTitle">安装与离线使用</h2><button class="plain" data-icon="close" aria-label="关闭" data-close></button></div>
+  <div class="appTile">
+    <img src="icon-180.png" width="52" height="52" alt="">
+    <div><strong>光栅解密镜</strong><span id="cacheStatus" role="status">正在检查离线文件…</span></div>
+  </div>
+  <div id="steps">
+    <h3>添加到 iPhone 主屏幕</h3>
+    <ol>
+      <li>在 Safari 中打开本站，轻点共享按钮 <span data-icon="share"></span>。如果按钮未显示，请先打开页面菜单。</li>
+      <li>选择「添加到主屏幕」。如有「作为网页 App 打开」选项，请打开它，再点「添加」。</li>
+      <li>首次从主屏幕打开时保持联网，等这里显示「可离线使用」后再断网。</li>
+    </ol>
+  </div>
+  <p id="cacheNote">仅缓存应用文件。照片和解密结果不会上传或写入离线缓存，请在退出前保存需要的图片。</p>
+  <button id="installApp" class="primary" hidden>安装到此设备</button>
+  <button id="offlineRetry" hidden>重新准备离线文件</button>
+  <p id="newRelease" hidden>新版已就绪。更新会重新打开页面，请先保存解密图。</p>
+  <button id="applyRelease" class="primary" hidden>更新并重新打开</button>
+</dialog>
+<dialog id="guide">
+  <div class="settingTitle"><h2>使用说明</h2><button class="plain" data-icon="close" aria-label="关闭" data-close></button></div>
+  <ol>
+    <li><strong>实时解密</strong>允许相机访问，拖动取景框对准斜线，用滑杆调节大小。文字稳定后点“定格编辑”，相机会关闭。若无法访问，请在 HTTPS 页面打开，或使用拍照、导入。</li>
+    <li><strong>拍照或导入</strong>让斜线区域尽量铺满画面，保持书页平整、光线均匀，点按文字区域对焦。</li>
+    <li><strong>确认选区</strong>导入后会自动查找光栅。点选区，在图上拖出矩形，或拖动四角。尽量避开页框和印章，给文字留一点边距。可用旋转按钮调整阅读方向。</li>
+    <li><strong>比较与微调</strong>拖动对比分界线查看效果。角度以竖直线为零，向下偏左为负。周期和角度只需微调，相位可反转黑白。点重置恢复自动参数，点自动分析重新查找整张照片。</li>
+    <li><strong>保存结果</strong>保存的是完整解密选区。iPhone 可在系统分享菜单中选择“存储图像”，也可长按预览图保存。</li>
+  </ol>
+</dialog>
+<dialog id="export">
+  <div class="settingTitle"><h2>保存解密图</h2><button class="plain" data-icon="close" aria-label="关闭" data-close></button></div>
+  <img id="png" alt="可长按保存的解密图">
+  <p>长按图片保存，或选择下方操作。</p>
+  <div class="exports"><button id="share" data-icon="share">系统分享</button><a class="primary" download="grating-decoded.png" id="download" data-icon="save">下载 PNG</a></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>
